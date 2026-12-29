@@ -36,6 +36,13 @@ button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;s
 .pill{display:flex;align-items:center;background:var(--card);border-radius:26px;height:48px}
 #tfb{flex:none;padding:0 14px;gap:7px;font-weight:700;font-size:17px}#tfb em{font-style:normal;color:var(--blue)}#tfb svg{width:16px;height:16px;color:var(--mut)}
 .pill .ic{width:44px;height:48px;display:grid;place-items:center;border-radius:50%}
+#ind{position:absolute;left:10px;top:60px;z-index:6;height:34px;padding:0 12px;border-radius:10px;background:#2a313be6;border:1px solid var(--line);color:var(--mut);font-size:14px;display:flex;align-items:center;gap:7px}
+#ind svg{width:14px;height:14px;transition:transform .15s}#ind.on svg{transform:rotate(180deg)}
+#inds{position:absolute;left:10px;right:10px;top:100px;z-index:19;max-width:430px;max-height:calc(100% - 110px);overflow-y:auto;background:#2a313bf5;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:7px;box-shadow:0 8px 24px #0008}
+#inds button{height:40px;padding:0 12px;border-radius:10px;background:var(--hi);display:flex;align-items:center;gap:8px;font-size:14px}
+#inds i{width:12px;height:12px;border-radius:4px;background:var(--c);border:2px solid var(--c)}
+#inds button[aria-pressed=false]{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut);text-decoration:line-through}#inds button[aria-pressed=false] i{background:none}
+#inds .all{background:none;color:var(--blue);font-weight:600}
 #pop{position:absolute;left:10px;bottom:8px;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 8px 24px #0008}
 #syms,#tfs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#tfs{grid-template-columns:repeat(4,58px);margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 #pop button{height:44px;border-radius:10px;background:var(--hi);font-weight:600}#pop button.on{background:var(--blue);color:#fff}
@@ -78,6 +85,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-o
 <button id="warn"><span>Đang tải lịch tin...</span></button>
 <div id="stage"><div id="chart"></div>
   <div id="head"><div><b id="hsym"></b><i id="htf"></i><span id="dot"></span></div><div id="px"></div></div>
+  <button id="ind" aria-expanded="false"><span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div id="inds" hidden></div>
   <div id="pop" hidden><div id="syms"></div><div id="tfs"></div></div></div>
 <button id="card"><div id="sig">...</div><div class="m"><span id="why">Đang tải dữ liệu...</span><div id="lv" hidden></div></div><div id="score"></div></button>
 <div id="bar">
@@ -85,7 +93,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-o
   <div class="pill">
     <button class="ic" data-s="news" aria-label="Tin tức"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button>
     <button class="ic" data-s="bt" aria-label="Backtest"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4M12 8v4l3 2"/></svg></button>
-    <button class="ic" data-s="layers" aria-label="Lớp hiển thị"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button>
+    <button class="ic" id="lyb" aria-label="Ẩn hiện chỉ báo"><svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button>
     <button class="ic" id="now" aria-label="Về nến mới nhất"><svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7M13 5l6 7-6 7"/></svg></button>
   </div></div>
 <div id="shade" hidden></div>
@@ -105,7 +113,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-o
     <label class="sw">ADX &gt; 20<input type="checkbox" value="adx"></label>
     <label class="sw">Lực mua/bán chủ động cùng hướng<input type="checkbox" value="flow"></label></div>
     <button id="btrun">Chạy backtest</button><div id="btout"></div></div>
-  <div id="p-layers"></div>
 </div></div>
 <script>
 const $=x=>document.getElementById(x);
@@ -480,8 +487,10 @@ $('btrun').onclick=async()=>{
 };
 
 // ===== BIỂU ĐỒ =====
-const LAYERS={zone:'Vùng OB/FVG',trend:'Trendline tự động',ema:'EMA 50 và EMA 200',vol:'Khối lượng',news:'Vạch tin USD mạnh',rsi:'RSI',macd:'MACD'};
-const lay=Object.assign(Object.fromEntries(Object.keys(LAYERS).map(k=>[k,true])),store.get('lay',{}));
+const LAYERS={ema50:['EMA 50','#5cc8d7'],ema200:['EMA 200','#eab54a'],bb:['Bollinger Bands','#b4a0f5'],trend:['Trendline','#7ee787'],zone:['Vùng OB/FVG','#22ab94'],
+  box:['Khung lệnh','#f7525f'],vol:['Khối lượng','#8a97a8'],news:['Vạch tin USD','#c9414f'],rsi:['RSI','#a78bfa'],macd:['MACD','#5b8def']};
+const lay=Object.fromEntries(Object.keys(LAYERS).map(k=>[k,true]));
+{const v=store.get('lay',{}); for(const k in lay) lay[k]=v[k]??(k.startsWith('ema')?v.ema:undefined)??true;}
 const chart=L.createChart($('chart'),{width:$('stage').clientWidth,height:$('stage').clientHeight,
   layout:{background:{color:'#1f242c'},textColor:'#aab4c2',fontSize:12,panes:{separatorColor:'#38414d'}},
   grid:{vertLines:{color:'#2a313b'},horzLines:{color:'#2a313b'}},
@@ -494,6 +503,7 @@ chart.priceScale('vol').applyOptions({scaleMargins:{top:0.8,bottom:0}});
 const cs=chart.addSeries(L.CandlestickSeries,{upColor:G,downColor:R,wickUpColor:G,wickDownColor:R,borderVisible:false});
 cs.priceScale().applyOptions({scaleMargins:{top:0.12,bottom:0.22}});
 const e50=chart.addSeries(L.LineSeries,{...quiet,...noScale,color:'#5cc8d7',lineWidth:1});
+const bbs=[0,2,2].map((st,i)=>chart.addSeries(L.LineSeries,{...quiet,...noScale,color:i?'rgba(180,160,245,.9)':'rgba(180,160,245,.6)',lineWidth:1,lineStyle:i?0:2})); // giữa, trên, dưới
 const e200=chart.addSeries(L.LineSeries,{...quiet,...noScale,color:'#eab54a',lineWidth:2});
 const ts=[1,-1].map(side=>({side,s:chart.addSeries(L.LineSeries,{...quiet,...noScale,color:side>0?'#7ee787':'#f49ac1',lineWidth:2})}));
 let view=null, sub={}, axis=[]; // view: mọi thứ cần vẽ ở lần cập nhật gần nhất
@@ -512,13 +522,22 @@ cs.applyOptions({autoscaleInfoProvider:get=>{ // kéo thang giá để thấy đ
   return r;}});
 const under=layer('bottom',(c,w,h)=>{
   if(!view) return;
+  if(lay.bb){ // tô nhạt giữa hai dải Bollinger
+    const g=chart.timeScale().getVisibleLogicalRange(), B=view.bb;
+    if(g){
+      const i0=Math.max(19,Math.floor(g.from)-1), i1=Math.min(view.n-1,Math.ceil(g.to)+1);
+      if(i1>i0){c.beginPath();
+        for(let i=i0;i<=i1;i++) c.lineTo(X(i),Y(B[1][i])); for(let i=i1;i>=i0;i--) c.lineTo(X(i),Y(B[2][i]));
+        c.fillStyle='rgba(180,160,245,.07)'; c.fill();}
+    }
+  }
   if(lay.zone) for(const q of view.zones){
     const x=Math.max(0,X(q.x)??0), y=Y(q.hi), y2=Y(q.lo), k=COL[q.type+q.side];
     if(y===null||y2===null) continue;
     c.fillStyle=`rgba(${k},.2)`; c.fillRect(x,y,w-x,Math.max(1,y2-y));
     c.fillStyle=`rgba(${k},.75)`; c.fillRect(x,y,w-x,1); c.fillRect(x,y2,w-x,1);
   }
-  const o=view.box;
+  const o=lay.box||view.box?.name?view.box:null;
   if(o){
     const x=X(o.x), x2=X(o.x+16), a=o.live?.28:.13;
     const y=[o.p,o.sl,o.tp1,o.tp2].map(Y);
@@ -532,7 +551,7 @@ const over=layer('top',(c,w,h)=>{
   if(!view) return;
   c.font=FONT; c.textBaseline='middle'; const used=[];
   const tag=(t,x,y,col,al)=>{ // tránh chữ đè lên nhau
-    if(y===null||y<62||y>h-8) return;
+    if(y===null||y<62||y>h-8) return; // chừa chỗ cho giá ở góc trên
     const tw=c.measureText(t).width, l=al==='right'?x-tw:Math.min(x,w-tw-4);
     if(used.some(u=>Math.abs(u.y-y)<15&&l<u.r&&l+tw>u.l)) return;
     used.push({y,l,r:l+tw}); c.textAlign='left';
@@ -545,7 +564,7 @@ const over=layer('top',(c,w,h)=>{
     c.fillStyle='#c9414f'; c.beginPath(); c.roundRect(x-19,h-24,38,19,9); c.fill();
     c.fillStyle='#fff'; c.textAlign='center'; c.fillText('USD',x,h-14);
   }
-  const o=view.box;
+  const o=lay.box||view.box?.name?view.box:null;
   if(o){
     const x=X(o.x), x2=X(o.x+16);
     if(x!==null&&x2!==null){
@@ -558,6 +577,10 @@ const over=layer('top',(c,w,h)=>{
       tag((o.name||'Entry')+' '+pf(o.p),x+6,lift(Y(o.p)),'#eef1f5'); tag('SL '+pf(o.sl),x+6,lift(Y(o.sl)),'#ff8791');
       tag((o.tp1===o.tp2?'TP ':'TP1 ')+pf(o.tp1),x+6,lift(Y(o.tp1)),'#4fd6bf'); if(o.tp1!==o.tp2) tag('TP2 '+pf(o.tp2),x+6,lift(Y(o.tp2)),'#4fd6bf');
     }
+  }
+  if(lay.ema200){ // nhãn EMA200, ghim ở mép khi đường nằm ngoài màn hình
+    const y=Y(view.e200), hi=y!==null&&y<106, lo=y!==null&&y>h-34;
+    if(y!==null) tag(`EMA200 ${pf(view.e200)}${hi?' ↑':lo?' ↓':''}`,w-8,hi?106:lo?h-34:y-9,'#eab54a','right');
   }
   if(lay.zone) for(const q of view.zones){const a=Y(q.hi), b=Y(q.lo);
     if(a!==null&&b!==null) tag(q.type+(q.side>0?' tăng':' giảm'),w-8,(a+b)/2,`rgb(${COL[q.type+q.side]})`,'right');}
@@ -646,7 +669,9 @@ function draw(){
   const rsi=up.map((x,i)=>100*x/(x+dn[i]||1)), rsiMa=sma(rsi,14), e26=ema(c,26), macd=ema(c,12).map((x,i)=>x-e26[i]), sg=ema(macd,9), hist=macd.map((x,i)=>x-sg[i]);
   const atr=d.slice(-50).reduce((q,x)=>q+x.h-x.l,0)/50, step=mins(t)*MIN;
   cs.setData(all.map(x=>({time:tm(x),open:x.o,high:x.h,low:x.l,close:x.c})));
-  e50.setData(lay.ema?line(E50):[]); e200.setData(lay.ema?line(E200):[]);
+  const mid=sma(c,20), sd=c.map((x,i)=>i<19?0:Math.sqrt(c.slice(i-19,i+1).reduce((q,v)=>q+(v-mid[i])**2,0)/20)), BB=[mid,mid.map((x,i)=>x+2*sd[i]),mid.map((x,i)=>x-2*sd[i])];
+  bbs.forEach((q,k)=>q.setData(lay.bb?line(BB[k]).slice(19):[]));
+  e50.setData(lay.ema50?line(E50):[]); e200.setData(lay.ema200?line(E200):[]);
   vs.setData(lay.vol?all.map(x=>({time:tm(x),value:x.v,color:x.c>=x.o?'rgba(34,171,148,.38)':'rgba(247,82,95,.38)'})):[]);
   vm.setData(lay.vol?line(sma(all.map(x=>x.v),20)):[]);
   if(sub.rsi){sub.rsi.setData(line(rsi));sub.rsiMa.setData(line(rsiMa));}
@@ -663,7 +688,7 @@ function draw(){
   const blocked=ns.k==='block', o=blocked?null:a.order, box=o||(old&&d.length-old.i<120?old:null);
   axis.forEach(x=>cs.removePriceLine(x)); axis=[];
   if(o) for(const [price,color] of [[o.sl,R],[o.tp1,G],[o.tp2,G]]) axis.push(cs.createPriceLine({price,color,lineVisible:false,axisLabelVisible:true,title:''}));
-  view={n,last:{rsi:rsi[n-1],rsiMa:rsiMa[n-1],macd:macd[n-1],sg:sg[n-1],hist:hist[n-1]},
+  view={n,bb:BB,e200:E200[n-1],last:{rsi:rsi[n-1],rsiMa:rsiMa[n-1],macd:macd[n-1],sg:sg[n-1],hist:hist[n-1]},
     zones:pickZones(a.z,a.p,atr,q=>Math.max(0,q.i-2)),
     box:box&&{...box,p:d[box.i].c,x:box.i,lo:d[box.i].l,hi:d[box.i].h,live:!!o},
     news:mins(t)>240?[]:(news?.ev??[]).filter(e=>e.impact==='High'&&e.t>=all[0].t&&e.t<z.t+60*step).map(e=>{
@@ -705,6 +730,7 @@ function draw(){
     adx:q.adx.toFixed(0),flow:q.buy===null?'không có dữ liệu':`mua ${q.buy.toFixed(0)}% / bán ${(100-q.buy).toFixed(0)}%`};
   for(const k in NAMES) row(p,(q.ok[k]===null?'– ':q.ok[k]?'✓ ':'✕ ')+NAMES[k],note[k],q.ok[k]===null?'mut':q.ok[k]?'up':'dn');
   p.append(el('h3','','Chỉ báo (nến đã đóng)'));
+  const bi=d.length-1; row(p,'Bollinger trên / dưới',`${pf(BB[1][bi])} / ${pf(BB[2][bi])}`,'',a.p>BB[1][bi]?'giá vượt dải trên':a.p<BB[2][bi]?'giá dưới dải dưới':'giá trong dải');
   row(p,'EMA200',pf(a.e200),a.p>a.e200?'up':'dn'); row(p,'RSI 14',f(a.rsi),a.rsi>50?'up':'dn'); row(p,'MACD hist',pf(a.hist),a.hist>0?'up':'dn');
   const hbias=hb.findLast(x=>x.end<=d.at(-1).end)?.b??0;
   row(p,`Khung lớn ${HTF[t]}`,hbias?(hbias>0?'tăng':'giảm'):'chưa đủ nến',hbias?(hbias>0?'up':'dn'):'mut');
@@ -789,8 +815,9 @@ $('brk').onchange=()=>{
 for(const b of $('seg').children) b.onclick=()=>{tab=+b.dataset.t;renderPlans();};
 
 // ===== ĐIỀU KHIỂN =====
-const TITLES={detail:'Kịch bản',news:'Lịch tin USD',bt:'Backtest',layers:'Hiển thị trên biểu đồ'};
+const TITLES={detail:'Kịch bản',news:'Lịch tin USD',bt:'Backtest'};
 function openSheet(k){
+  showInds(false);
   $('pop').hidden=true;
   for(const x in TITLES) $('p-'+x).hidden=x!==k;
   $('stitle').textContent=TITLES[k]+(k==='bt'||k==='detail'?` ${SYMS[cur].name} ${tf}`:''); $('shade').hidden=$('sheet').hidden=false; $('body').scrollTop=0;
@@ -804,8 +831,8 @@ $('shade').onclick=$('sx').onclick=closeSheet;
 $('card').onclick=()=>{tab=null;renderPlans();openSheet('detail');}; $('warn').onclick=()=>openSheet('news');
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>openSheet(b.dataset.s));
 $('now').onclick=toLatest;
-$('tfb').onclick=()=>{$('pop').hidden=!$('pop').hidden;};
-$('chart').addEventListener('pointerdown',()=>{$('pop').hidden=true;});
+$('tfb').onclick=()=>{showInds(false);$('pop').hidden=!$('pop').hidden;};
+$('chart').addEventListener('pointerdown',()=>{$('pop').hidden=true;showInds(false);});
 function setView(S,n){ // đổi mã và khung
   const swap=S!==cur||!$('hsym').textContent, c=SYMS[S];
   cur=S; tf=n; pick=null; planData=null; raw=null; store.set('sym',S); store.set('tf',n);
@@ -823,10 +850,20 @@ function setView(S,n){ // đổi mã và khung
 }
 for(const k in SYMS){const b=el('button','',SYMS[k].name);b.dataset.k=k;b.onclick=()=>{setView(k,tf);load();};$('syms').append(b);}
 for(const n of Object.keys(HTF)){const b=el('button','',n);b.onclick=()=>{$('pop').hidden=true;setView(cur,n);load();};$('tfs').append(b);}
-for(const k in LAYERS){
-  const l=el('label','sw',LAYERS[k]), i=el('input'); i.type='checkbox'; i.checked=lay[k];
-  i.onchange=()=>{lay[k]=i.checked;store.set('lay',lay);if(k==='rsi'||k==='macd')buildSub();if(raw)draw();}; l.append(i); $('p-layers').append(l);
+function showInds(on){$('inds').hidden=!on;$('ind').classList.toggle('on',on);$('ind').setAttribute('aria-expanded',on);if(on)$('pop').hidden=true;}
+function markInds(){
+  const ks=Object.keys(LAYERS), n=ks.filter(k=>lay[k]).length;
+  $('ind').firstChild.textContent=`Chỉ báo ${n}/${ks.length}`;
+  for(const b of $('inds').children) if(b.dataset.k) b.setAttribute('aria-pressed',lay[b.dataset.k]);
+  $('inds').lastChild.textContent=n?'Ẩn hết':'Hiện hết';
 }
+function setLay(ks,v){
+  const sub0=lay.rsi+'|'+lay.macd; for(const k of ks) lay[k]=v;
+  store.set('lay',lay); markInds(); if(sub0!==lay.rsi+'|'+lay.macd) buildSub(); if(raw) draw();
+}
+for(const k in LAYERS){const b=el('button');b.dataset.k=k;const i=el('i');i.style.setProperty('--c',LAYERS[k][1]);b.append(i,LAYERS[k][0]);b.onclick=()=>setLay([k],!lay[k]);$('inds').append(b);}
+{const b=el('button','all');b.onclick=()=>setLay(Object.keys(LAYERS),!Object.values(lay).some(Boolean));$('inds').append(b);markInds();}
+$('ind').onclick=$('lyb').onclick=()=>showInds($('inds').hidden);
 setView(cur,tf); buildSub();
 loadNews().then(load);
 setInterval(()=>{if(!document.hidden)load();},10000); setInterval(loadNews,5*MIN);
