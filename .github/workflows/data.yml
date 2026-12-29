@@ -1,0 +1,80 @@
+name: data
+on:
+  schedule:
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tai gia tu kho du lieu cong khai cua Binance
+        run: |
+          mkdir -p /tmp/out
+          cat > /tmp/dl.py <<'PY'
+          import csv, datetime as D, gzip, io, os, time, urllib.error, urllib.request, zipfile
+          from concurrent.futures import ThreadPoolExecutor
+          BASE = os.environ.get('BASE', 'https://data.binance.vision')
+          JOBS = [('futures/um', s, tf, m) for s in ('XAUUSDT', 'BTCUSDT', 'ETHUSDT') for tf, m in (('15m', 36), ('5m', 12))]
+          JOBS.append(('spot', 'EURUSDT', '1h', 36))
+          today = D.datetime.now(D.timezone.utc).date()
+          def get(url):
+              for k in range(3):
+                  try:
+                      return urllib.request.urlopen(url, timeout=60).read()
+                  except urllib.error.HTTPError as e:
+                      if e.code == 404:
+                          return None
+                  except Exception:
+                      pass
+                  time.sleep(2 + 3 * k)
+              print('LOI', url)
+              return None
+          def rows(raw):
+              z = zipfile.ZipFile(io.BytesIO(raw))
+              for r in csv.reader(io.TextIOWrapper(z.open(z.namelist()[0]))):
+                  if r and r[0].isdigit():
+                      t = int(r[0])
+                      yield (t // 1000 if t > 10**14 else t), r[1], r[2], r[3], r[4], r[5], r[9]
+          log = []
+          for kind, s, tf, months in JOBS:
+              first = today.replace(day=1)
+              root = f'{BASE}/data/{kind}'
+              def month(k):
+                  y, m = divmod(first.year * 12 + first.month - 1 - k, 12)
+                  tag = f'{y}-{m + 1:02d}'
+                  raw = get(f'{root}/monthly/klines/{s}/{tf}/{s}-{tf}-{tag}.zip')
+                  if raw or k > 1:
+                      return [raw]
+                  start = D.date(y, m + 1, 1)
+                  days = [start + D.timedelta(i) for i in range(31)]
+                  return [get(f'{root}/daily/klines/{s}/{tf}/{s}-{tf}-{d}.zip') for d in days if d.month == m + 1 and d < today]
+              data = {}
+              with ThreadPoolExecutor(8) as ex:
+                  for part in ex.map(month, range(months + 1)):
+                      for raw in part:
+                          if raw:
+                              for r in rows(raw):
+                                  data[r[0]] = r
+              if data:
+                  with gzip.open(f'/tmp/out/{s}-{tf}.csv.gz', 'wt', newline='') as f:
+                      csv.writer(f).writerows(data[t] for t in sorted(data))
+              span = [str(D.datetime.fromtimestamp(t / 1000, D.timezone.utc)) for t in (min(data), max(data))] if data else ['KHONG CO DU LIEU']
+              log.append(f'{s} {tf}: {len(data)} nen, ' + ' -> '.join(span))
+              print(log[-1], flush=True)
+          open('/tmp/out/status.txt', 'w').write('\n'.join(log) + '\n')
+          PY
+          python3 /tmp/dl.py
+          ls /tmp/out/*.csv.gz
+      - name: Luu vao nhanh du lieu rieng
+        run: |
+          git config user.name data-bot
+          git config user.email data-bot@users.noreply.github.com
+          git checkout --orphan du-lieu
+          git rm -rfq .
+          cp /tmp/out/* .
+          git add -A
+          git commit -qm "Du lieu gia"
+          git push -f origin du-lieu
