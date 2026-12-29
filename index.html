@@ -65,7 +65,7 @@ label.sw input:checked{background:var(--blue)}label.sw input:checked:after{left:
 .num{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
 .num input{width:104px;height:42px;border-radius:10px;background:var(--card);text-align:right;padding:0 12px;user-select:text;-webkit-user-select:text}
 #seg{display:flex;background:var(--card);border-radius:12px;padding:4px;margin:4px 0 12px;position:sticky;top:0;z-index:2}
-#seg button{flex:1;height:40px;border-radius:9px;font-weight:700;color:var(--mut)}#seg button.on{background:var(--hi);color:var(--tx)}
+#seg button{flex:1 1 auto;height:40px;padding:0 4px;font-size:14px;border-radius:9px;font-weight:700;color:var(--mut)}#seg button.on{background:var(--hi);color:var(--tx)}
 #seg button.on.l{background:var(--up);color:#fff}#seg button.on.s{background:var(--dn);color:#fff}
  #brkbox{margin:0 0 12px}#gap{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0 6px}
 #gap button,#gap input{height:42px;min-width:0;width:100%;border-radius:10px;background:var(--card);font-weight:600;font-size:14px;text-align:center}#gap input{font-weight:400;user-select:text;-webkit-user-select:text}
@@ -100,9 +100,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-o
 <div id="sheet" role="dialog" hidden><header><span id="stitle"></span><button id="sx" aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
 <div id="body">
   <div id="p-detail">
-    <div id="seg"><button data-t="1" class="l">LONG</button><button data-t="-1" class="s">SHORT</button><button data-t="0">Chỉ báo</button></div>
+    <div id="seg"><button data-t="1" class="l">LONG</button><button data-t="-1" class="s">SHORT</button><button data-t="0">Chỉ báo</button><button data-t="2">Thử nghiệm</button></div>
     <div id="plw"><div id="brkbox"><div id="gt"></div><div id="gap"><button data-g="-1">Thấp hơn 6</button><button data-g="1">Cao hơn 6</button><input id="brk" type="number" step="0.01" inputmode="decimal" placeholder="nhập giá sàn" aria-label="Giá vàng trên sàn lúc này"></div><div class="mut" id="dnote"></div></div><div id="pl"></div></div>
-    <div id="dt"></div></div><div id="p-news"></div>
+    <div id="dt"></div><div id="tr"></div></div><div id="p-news"></div>
   <div id="p-bt">
     <div class="num"><span id="costl"></span><input id="cost" type="number" value="0.5" step="0.1" min="0"></div>
     <div class="num"><span>Số nến tối đa (đến 35000)</span><input id="nbar" type="number" value="6000" step="1000" min="1000" max="35000"></div>
@@ -488,7 +488,7 @@ $('btrun').onclick=async()=>{
 
 // ===== BIỂU ĐỒ =====
 const LAYERS={ema50:['EMA 50','#5cc8d7'],ema200:['EMA 200','#eab54a'],bb:['Bollinger Bands','#b4a0f5'],trend:['Trendline','#7ee787'],zone:['Vùng OB/FVG','#22ab94'],
-  box:['Khung lệnh','#f7525f'],vol:['Khối lượng','#8a97a8'],news:['Vạch tin USD','#c9414f'],rsi:['RSI','#a78bfa'],macd:['MACD','#5b8def']};
+  box:['Khung lệnh','#f7525f'],vol:['Khối lượng','#8a97a8'],fib:['Fibonacci','#e8c07d'],news:['Vạch tin USD','#c9414f'],rsi:['RSI','#a78bfa'],macd:['MACD','#5b8def']};
 const lay=Object.fromEntries(Object.keys(LAYERS).map(k=>[k,true]));
 {const v=store.get('lay',{}); for(const k in lay) lay[k]=v[k]??(k.startsWith('ema')?v.ema:undefined)??true;}
 const chart=L.createChart($('chart'),{width:$('stage').clientWidth,height:$('stage').clientHeight,
@@ -582,6 +582,12 @@ const over=layer('top',(c,w,h)=>{
     const y=Y(view.e200), hi=y!==null&&y<106, lo=y!==null&&y>h-34;
     if(y!==null) tag(`EMA200 ${pf(view.e200)}${hi?' ↑':lo?' ↓':''}`,w-8,hi?106:lo?h-34:y-9,'#eab54a','right');
   }
+  if(lay.fib&&view.fib){
+    const q=view.fib, x=Math.max(0,X(q.x)??0);
+    for(const k of FIB){const v=q.B-k*(q.B-q.A), y=Y(v); if(y===null||y<0||y>h) continue;
+      c.strokeStyle=k===0.5||k===0.618?'rgba(232,192,125,.85)':'rgba(232,192,125,.4)'; c.lineWidth=1; c.setLineDash([6,4]); c.beginPath(); c.moveTo(x,y); c.lineTo(w,y); c.stroke(); c.setLineDash([]);
+      tag(`${k}  ${pf(v)}`,Math.max(x,8)+4,y-8,'#e8c07d');}
+  }
   if(lay.zone) for(const q of view.zones){const a=Y(q.hi), b=Y(q.lo);
     if(a!==null&&b!==null) tag(q.type+(q.side>0?' tăng':' giảm'),w-8,(a+b)/2,`rgb(${COL[q.type+q.side]})`,'right');}
 });
@@ -627,6 +633,13 @@ function toLatest(){
   const n=Math.min(view.n,Math.round($('stage').clientWidth/6));
   chart.priceScale('right').applyOptions({autoScale:true});
   chart.timeScale().setVisibleLogicalRange({from:view.n-n,to:view.n+Math.round(n*0.34)});
+}
+const FIB=[0,0.382,0.5,0.618,0.786,1];
+function fibLeg(d){ // sóng lớn nhất trong 120 nến đã đóng: 0 là cuối sóng, 1 là đầu sóng
+  const n=d.length, i0=Math.max(0,n-120); let H=i0, Lw=i0, a=0;
+  for(let i=i0;i<n;i++){if(d[i].h>d[H].h)H=i;if(d[i].l<d[Lw].l)Lw=i;a+=(d[i].h-d[i].l)/(n-i0);}
+  if(d[H].h-d[Lw].l<4*a) return null;
+  const up=H>Lw; return {up,x:Math.min(H,Lw),A:up?d[Lw].l:d[H].h,B:up?d[H].h:d[Lw].l};
 }
 function pickZones(z,p,atr,index){ // mỗi loại lấy tối đa 2 vùng gần giá nhất, bỏ vùng quá mỏng hoặc trùng nhau
   const out=[];
@@ -688,7 +701,7 @@ function draw(){
   const blocked=ns.k==='block', o=blocked?null:a.order, box=o||(old&&d.length-old.i<120?old:null);
   axis.forEach(x=>cs.removePriceLine(x)); axis=[];
   if(o) for(const [price,color] of [[o.sl,R],[o.tp1,G],[o.tp2,G]]) axis.push(cs.createPriceLine({price,color,lineVisible:false,axisLabelVisible:true,title:''}));
-  view={n,bb:BB,e200:E200[n-1],last:{rsi:rsi[n-1],rsiMa:rsiMa[n-1],macd:macd[n-1],sg:sg[n-1],hist:hist[n-1]},
+  view={n,fib:fibLeg(d),bb:BB,e200:E200[n-1],last:{rsi:rsi[n-1],rsiMa:rsiMa[n-1],macd:macd[n-1],sg:sg[n-1],hist:hist[n-1]},
     zones:pickZones(a.z,a.p,atr,q=>Math.max(0,q.i-2)),
     box:box&&{...box,p:d[box.i].c,x:box.i,lo:d[box.i].l,hi:d[box.i].h,live:!!o},
     news:mins(t)>240?[]:(news?.ev??[]).filter(e=>e.impact==='High'&&e.t>=all[0].t&&e.t<z.t+60*step).map(e=>{
@@ -742,20 +755,29 @@ function draw(){
 // ===== BẢNG KỊCH BẢN =====
 let planData=null, tab=null, pick=null;
 const NAME=q=>(q.s>0?'Buy ':'Sell ')+(q.kind==='limit'?'Limit':'Stop');
-const dkey=()=>cur==='XAU'?'diff':'diff'+cur; // mỗi mã nhớ mức lệch riêng
-const exact=()=>{const x=store.get(dkey(),null);return x&&Date.now()-x.at<240*MIN?x.v:null;}; // đo từ giá nhập tay, dùng 4 giờ
-const shift=()=>{const g=store.get('gap',-1)*SYMS[cur].gap;return exact()??(g||null);};
+const dkey=(S=cur)=>S==='XAU'?'diff':'diff'+S; // mỗi mã nhớ mức lệch riêng
+const exact=(S=cur)=>{const x=store.get(dkey(S),null);return x&&Date.now()-x.at<240*MIN?x.v:null;}; // đo từ giá nhập tay, dùng 4 giờ
+const shift=(S=cur)=>{const g=store.get('gap',-1)*SYMS[S].gap;return exact(S)??(g||null);};
 const feeNote=q=>{ // crypto tính phí theo % nên SL càng ngắn, phí càng nặng
   const S=SYMS[cur]; if(!S.fee) return '';
   const r=S.fee*q.en/100/q.risk;
   return `Phí và trượt giá cả hai chiều khoảng ${f(S.fee*q.en/100*S.unit[1])} USD, bằng ${f(r)}R${r>0.25?': quá nặng so với SL, nên dùng khung lớn hơn':''}. `;
 };
+// Trung bình R/lệnh và số lệnh khi thử trên giá thật tới 28/12/2026, đã trừ phí: [limit, stop]
+const TESTED={"XAU":{"5m":[[-0.1,3082],[-0.03,1005]],"15m":[[-0.02,929],[0.01,353]],"30m":[[-0.06,509],[0.1,205]],"1h":[[-0.1,222],[0.16,80]],"4h":[[-0.03,78],[0.29,25]]},"BTC":{"5m":[[-0.63,4243],[-0.24,1370]],"15m":[[-0.27,3586],[-0.08,1277]],"30m":[[-0.16,1965],[-0.06,743]],"1h":[[-0.06,819],[0.02,278]],"4h":[[-0.08,288],[0.07,102]]},"ETH":{"5m":[[-0.46,3834],[-0.18,1369]],"15m":[[-0.21,3511],[-0.07,1352]],"30m":[[-0.17,2036],[-0.01,770]],"1h":[[-0.03,779],[0.02,315]],"4h":[[0.07,245],[-0.02,86]]}};
+function testedNote(kind){
+  const q=TESTED[cur][tf]?.[kind==='limit'?0:1];
+  if(!q) return ['mut',`Khung ${tf} chưa được thử trên giá thật.`];
+  const v=`${q[0]>0?'+':''}${f(q[0])}R mỗi lệnh (${q[1]} lệnh)`;
+  return q[0]<=-0.05?['dn',`Thử trên giá thật: ${v}. Cách này đang lỗ ở khung ${tf}, không nên dùng.`]:
+    ['mut',`Thử trên giá thật: ${v}. ${q[0]>=0.05?'Dương nhưng chưa đủ chắc chắn.':'Gần như hòa, chưa có lợi thế.'}`];
+}
 function renderPlans(){
   if(!planData) return;
   const D=planData, live=D.z.c;
   const s=tab===null?(D.o?D.o.s:Math.sign(D.a.p-D.a.e200)||1):tab;
   for(const b of $('seg').children) b.classList.toggle('on',+b.dataset.t===s);
-  $('plw').hidden=s===0; $('dt').hidden=s!==0; if(!s) return;
+  $('plw').hidden=s===0||s===2; $('dt').hidden=s!==0; $('tr').hidden=s!==2; if(s===2) return renderTrial(); if(!s) return;
   const df=shift(), P=pf, up=s>0, side=up?'LONG':'SHORT', box=$('pl'); box.textContent='';
   for(const b of $('gap').children) b.classList.toggle('on',exact()===null&&+b.dataset.g===store.get('gap',-1));
   for(const b of document.querySelectorAll('#gap button')) b.hidden=!SYMS[cur].gap;
@@ -786,6 +808,7 @@ function renderPlans(){
     for(const [n,x,sub] of [['Entry',q.en,dist>0?`còn cách ${pf(dist)}`:'giá đã chạm'],['SL',q.sl,`cách ${pf(q.risk)}`],['TP1',q.tp1,`${f(q.r1)}R, chốt 50%`],['TP2',q.tp2,`${f(q.r2)}R`]]){
       const e=el('div',n==='SL'?'dn':n==='Entry'?'':'up'); e.append(el('small','',`${n} (${sub})`),P(x)); g.append(e);}
     c.append(g);
+    {const [k,t]=testedNote(kind);c.append(el('p',k,t));}
     if(dist<=0) c.append(el('p','dn','Giá đã chạm Entry. Đừng đặt lệnh chờ này nữa, đợi nến đóng để app tính lại.'));
     if(lim){
       para('Vì sao chờ ở đây',`${P(q.en)} là mép ${q.zone} ${up?'tăng':'giảm'}, nơi giá từng ${up?'bật lên':'bị đẩy xuống'} mạnh. Chờ hồi về giúp SL ngắn hơn so với đuổi theo giá.`);
@@ -802,7 +825,7 @@ function renderPlans(){
   }
   box.append(el('h3','',`Điều kiện nên chờ cho ${side} và lý do`));
   for(const [k,a,b] of con) row(box,a,k===null?'–':k?'✓':'✕',k===null?'mut':k?'up':'dn',b);
-  box.append(el('p','mut',`Giá tính lại mỗi khi nến ${D.t} đóng. ${SYMS[cur].fee?'Nếu dùng đòn bẩy, giá thanh lý phải nằm xa hơn SL, nếu không vị thế bị thanh lý trước khi chạm SL.':'Buy Stop và SL của lệnh Sell khớp theo giá Ask, nên cộng thêm spread của sàn.'} Kịch bản chưa được kiểm chứng: hãy chạy Backtest và thử demo trước.`));
+  box.append(el('p','mut',`Giá tính lại mỗi khi nến ${D.t} đóng. ${SYMS[cur].fee?'Nếu dùng đòn bẩy, giá thanh lý phải nằm xa hơn SL, nếu không vị thế bị thanh lý trước khi chạm SL.':'Buy Stop và SL của lệnh Sell khớp theo giá Ask, nên cộng thêm spread của sàn.'} Các kịch bản này chưa cho thấy lợi thế trên giá thật, chỉ dùng để tham khảo.`));
 }
 const reshift=()=>{pick=null;draw();toLatest();};
 for(const b of $('gap').children) if(b.dataset.g) b.onclick=()=>{store.set('gap',+b.dataset.g);store.set(dkey(),null);if(raw)reshift();};
@@ -813,6 +836,72 @@ $('brk').onchange=()=>{
   store.set(dkey(),{v:v-c,at:Date.now()}); $('brk').value=''; $('brk').blur(); reshift();
 };
 for(const b of $('seg').children) b.onclick=()=>{tab=+b.dataset.t;renderPlans();};
+
+// ===== CHIẾN LƯỢC THỬ NGHIỆM: hồi về EMA20 khung 4h =====
+// Sổ lệnh được tính lại từ giá lịch sử kể từ TRIAL_START, nên không cần mở app liên tục và máy nào cũng ra giống nhau.
+const TRIAL_START=Date.parse('2026-12-29T12:00:00Z');
+const goldOpen=t=>{const n=nyc(t);return !(n.d==='Sat'||(n.d==='Fri'&&n.h>=17)||(n.d==='Sun'&&n.h<18));};
+function trialRun(all,hb,start,cost,canTrade){ // all: gồm cả nến đang chạy
+  const d=closed(all), c=d.map(x=>x.c), n=d.length, e20=ema(c,20), e200=ema(c,200);
+  const atr=rma(d.map((x,i)=>i?Math.max(x.h,c[i-1])-Math.min(x.l,c[i-1]):x.h-x.l)), side=[], done=[];
+  let hp=-1, open=null;
+  for(let i=0;i<n;i++){
+    while(hp+1<hb.length&&hb[hp+1].end<=d[i].end) hp++;
+    const b=hp<0?0:hb[hp].b, s=Math.sign(c[i]-e200[i]), k=d[i];
+    if(open){ // nến i đã đóng: kiểm tra SL trước, rồi kéo SL
+      const o=open, bad=o.s>0?k.l:k.h;
+      if((bad-o.sl)*o.s<=0){
+        const px=(k.o-o.sl)*o.s<0?k.o:o.sl;
+        done.push({...o,x:px,tx:k.t,r:((px-o.en)*o.s-feeOf(cost,o.en))/o.risk}); open=null;
+      }else{o.best=o.s>0?Math.max(o.best,k.h):Math.min(o.best,k.l);const q=o.best-o.s*3*atr[i];if((q-o.sl)*o.s>0)o.sl=q;}
+    }
+    side[i]=s&&b===s?s:0;
+    if(open||i<300||!side[i]||d[i].end+1<start||i+1>=all.length||!canTrade(d[i].end+1)) continue;
+    if(((s>0?k.l:k.h)-e20[i])*s<=0&&(k.c-e20[i])*s>0&&(k.c-k.o)*s>0&&(c[i-1]-e200[i-1])*s>0){
+      const w=d.slice(i-5,i+1), ext=s>0?Math.min(...w.map(x=>x.l)):Math.max(...w.map(x=>x.h));
+      const sl=k.c-s*Math.max(atr[i],(k.c-ext)*s+0.3*atr[i]), en=all[i+1].o, risk=(en-sl)*s;
+      if(risk>0.2*atr[i]) open={s,en,sl,sl0:sl,risk,best:en,t:all[i+1].t};
+    }
+  }
+  const z=all.at(-1);
+  if(open&&n<all.length&&((open.s>0?z.l:z.h)-open.sl)*open.s<=0){const px=(z.o-open.sl)*open.s<0?z.o:open.sl;done.push({...open,x:px,tx:z.t,r:((px-open.en)*open.s-feeOf(cost,open.en))/open.risk});open=null;}
+  return {done,open,dir:side[n-1],e20:e20[n-1],px:z.c};
+}
+let trial=null, trialAt=0;
+async function loadTrial(){
+  const need=Math.ceil((Date.now()-TRIAL_START)/(240*MIN))+900;
+  const out=await Promise.all(Object.keys(SYMS).map(async S=>{
+    const c=SYMS[S], get=barsOf(S), [all,hb]=await Promise.all([loadMany('4h',need,get),bias('4h',Math.ceil(need/6)+150,get,1500,S)]);
+    return [S,trialRun(all,hb,TRIAL_START,c.fee?{pct:c.fee}:c.cost,S==='XAU'?goldOpen:()=>true)];
+  }));
+  trial=Object.fromEntries(out); trialAt=Date.now();
+}
+function renderTrial(){
+  const box=$('tr');
+  if(Date.now()-trialAt>MIN){trialAt=Date.now(); // tải lại tối đa mỗi phút
+    loadTrial().then(()=>{if(!box.hidden)renderTrial();}).catch(e=>{trialAt=0;if(!trial)box.textContent='Không tải được dữ liệu: '+e.message+'. Hãy mở lại mục này.';});}
+  if(!trial){if(!box.textContent||box.textContent.startsWith('Không'))box.textContent='Đang tải dữ liệu 4h của 3 mã...';return;}
+  box.textContent='';
+  const v=el('div','verdict'); v.style.setProperty('--c','#eab54a');
+  v.append(el('b','','THỬ NGHIỆM, chỉ dùng demo'),el('span','','Hồi về EMA20, khung 4h. Trên giá thật tới 28/12/2026: +0.13R mỗi lệnh ở dữ liệu cũ, +0.21R ở phần kiểm tra. Chỉ thắng khoảng 1/3 số lệnh và vẫn có thể là may mắn.'));
+  box.append(v);
+  const all=Object.values(trial).flatMap(x=>x.done), sum=all.reduce((p,q)=>p+q.r,0), day=t=>new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  box.append(el('h3','','Lệnh hiện tại'));
+  for(const S in trial){
+    const q=trial[S], c=SYMS[S], sh=shift(S)??0, P=x=>(x+sh).toFixed(c.dp), o=q.open;
+    if(!o){row(box,`${c.name}: chưa có lệnh`,q.dir?(q.dir>0?'chỉ canh LONG':'chỉ canh SHORT'):'đứng ngoài',q.dir?(q.dir>0?'up':'dn'):'mut',q.dir?`Chờ nến 4h chạm EMA20 (${P(q.e20)}) rồi đóng cửa ${q.dir>0?'phía trên':'phía dưới'}`:'EMA200 và khung 1d chưa cùng hướng');continue;}
+    const e=el('div','plan'), h=el('h4','',`${c.name} ${o.s>0?'LONG':'SHORT'}`), now=(q.px-o.en)*o.s/o.risk; h.append(el('small','','vào '+day(o.t))); e.append(h);
+    const g=el('div','px');
+    for(const [k,x,cl] of [['Entry',P(o.en),''],['SL hiện tại',P(o.sl),'dn'],['Giá lúc này',P(q.px),''],['Đang lãi/lỗ',(now>0?'+':'')+f(now)+'R',now>0?'up':'dn']]){const m=el('div',cl);m.append(el('small','',k),x);g.append(m);}
+    e.append(g,el('p','mut','Không có TP cố định. SL tự kéo theo giá, cách đỉnh/đáy tốt nhất 3 ATR, cập nhật mỗi khi nến 4h đóng.')); box.append(e);
+  }
+  box.append(el('h3','','Sổ lệnh từ 29/12/2026, đã trừ phí'));
+  row(box,'Số lệnh đã đóng',String(all.length),'','Cần ít nhất 50 lệnh mới nên đánh giá');
+  if(all.length){row(box,'Tổng',(sum>0?'+':'')+f(sum)+'R',sum>0?'up':'dn'); row(box,'Trung bình mỗi lệnh',f(sum/all.length)+'R',sum>0?'up':'dn'); row(box,'Tỷ lệ thắng',(100*all.filter(x=>x.r>0).length/all.length).toFixed(0)+'%');}
+  for(const x of Object.entries(trial).flatMap(([S,q])=>q.done.map(y=>({...y,S}))).sort((p,q)=>q.tx-p.tx).slice(0,60)){const sh=shift(x.S)??0, P=y=>(y+sh).toFixed(SYMS[x.S].dp);
+    row(box,`${SYMS[x.S].name} ${x.s>0?'LONG':'SHORT'}`,(x.r>0?'+':'')+f(x.r)+'R',x.r>0?'up':'dn',`${day(x.t)} → ${day(x.tx)}, ${P(x.en)} → ${P(x.x)}`);}
+  box.append(el('h3','','Luật'),el('p','mut','1. Giá cùng phía EMA200 trên khung 4h, và khung 1d cùng hướng theo EMA50. 2. Nến 4h chạm EMA20 rồi đóng cửa quay lại theo xu hướng, thân nến cùng hướng. 3. Vào ở giá mở nến kế tiếp. 4. SL sau đỉnh/đáy 6 nến gần nhất cộng 0.3 ATR, tối thiểu 1 ATR, sau đó kéo theo giá. App tự ghi sổ kể cả khi bạn không mở.'));
+}
 
 // ===== ĐIỀU KHIỂN =====
 const TITLES={detail:'Kịch bản',news:'Lịch tin USD',bt:'Backtest'};
